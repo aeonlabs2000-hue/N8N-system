@@ -1,0 +1,571 @@
+{
+  "name": "Invoice Processing with AI",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Invoice Upload",
+        "formDescription": "Please upload your invoice (PDF or image) and provide your email address.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Email Address",
+              "fieldType": "email",
+              "fieldName": "email",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Invoice File",
+              "fieldType": "file",
+              "fieldName": "invoice",
+              "multipleFiles": false,
+              "acceptFileTypes": ".pdf,.png,.jpg,.jpeg",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "respondWithOptions": {
+            "values": {
+              "formSubmittedText": "Thank you! Your invoice is being processed. You will receive an email shortly."
+            }
+          }
+        }
+      },
+      "id": "ef067ada-b9ce-4f34-a99a-a79c01b5b30b",
+      "name": "Invoice Submission Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.5,
+      "position": [
+        -448,
+        112
+      ],
+      "webhookId": "fa2cfaf0-0fff-42a2-af38-deec1f1e6209"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "invoice",
+        "options": {
+          "joinPages": true
+        }
+      },
+      "id": "ec686c6c-fec0-4b9c-9b7d-99bc81cd039a",
+      "name": "Extract Invoice Text",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        -224,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Extract the following information from this invoice text and return ONLY valid JSON with no additional text:\n\n{{ $json.data }}\n\nReturn JSON with these exact fields:\n{\n  \"invoiceNumber\": \"string\",\n  \"date\": \"YYYY-MM-DD format\",\n  \"vendor\": \"string\",\n  \"currency\": \"3-letter code like USD, EUR, GBP\",\n  \"totalAmount\": number\n}",
+        "options": {
+          "systemMessage": "You are an invoice data extraction assistant. Extract structured data from invoice text and return ONLY valid JSON with no additional commentary or markdown formatting."
+        }
+      },
+      "id": "8ef8da06-fa98-4785-872c-105c80886c04",
+      "name": "Extract Invoice Data",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4.1-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "fe30e992-ece5-44bc-92c4-3e2db83a9993",
+      "name": "OpenAI GPT-4.1-mini",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        80,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "email",
+              "value": "={{ $json.email }}",
+              "type": "string"
+            },
+            {
+              "id": "2",
+              "name": "invoiceData",
+              "value": "={{ JSON.parse($json.output) }}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c72c7daa-93f0-4813-aada-67f15bdde880",
+      "name": "Parse Invoice JSON",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        352,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "email",
+              "value": "={{ $json.email }}",
+              "type": "string"
+            },
+            {
+              "id": "2",
+              "name": "invoiceData",
+              "value": "={{ $json.invoiceData }}",
+              "type": "object"
+            },
+            {
+              "id": "3",
+              "name": "isDateValid",
+              "value": "={{ /^\\d{4}-\\d{2}-\\d{2}$/.test($json.invoiceData.date) }}",
+              "type": "boolean"
+            },
+            {
+              "id": "4",
+              "name": "isCurrencyValid",
+              "value": "={{ [\"USD\", \"EUR\", \"GBP\", \"CAD\", \"AUD\", \"JPY\", \"CHF\", \"CNY\", \"INR\"].includes($json.invoiceData.currency) }}",
+              "type": "boolean"
+            },
+            {
+              "id": "5",
+              "name": "isAmountValid",
+              "value": "={{ $json.invoiceData.totalAmount > 0 }}",
+              "type": "boolean"
+            },
+            {
+              "id": "6",
+              "name": "isValid",
+              "value": "={{ /^\\d{4}-\\d{2}-\\d{2}$/.test($json.invoiceData.date) && [\"USD\", \"EUR\", \"GBP\", \"CAD\", \"AUD\", \"JPY\", \"CHF\", \"CNY\", \"INR\"].includes($json.invoiceData.currency) && $json.invoiceData.totalAmount > 0 }}",
+              "type": "boolean"
+            },
+            {
+              "id": "7",
+              "name": "errorMessage",
+              "value": "={{ !(/^\\d{4}-\\d{2}-\\d{2}$/.test($json.invoiceData.date)) ? \"Invalid date format (expected YYYY-MM-DD)\" : (!([\"USD\", \"EUR\", \"GBP\", \"CAD\", \"AUD\", \"JPY\", \"CHF\", \"CNY\", \"INR\"].includes($json.invoiceData.currency))) ? \"Invalid currency code\" : (!($json.invoiceData.totalAmount > 0)) ? \"Total amount must be greater than zero\" : \"\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "99f80f30-f806-4643-a55e-d774b956d327",
+      "name": "Validate Invoice Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        576,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "leftValue": "={{ $json.isValid }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f01cb8c9-d09f-498a-ab4c-d23218434079",
+      "name": "Check Validation",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        800,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "invoiceNumber": "={{ $json.invoiceData.invoiceNumber }}",
+            "date": "={{ $json.invoiceData.date }}",
+            "vendor": "={{ $json.invoiceData.vendor }}",
+            "currency": "={{ $json.invoiceData.currency }}",
+            "totalAmount": "={{ $json.invoiceData.totalAmount }}",
+            "submittedBy": "={{ $json.email }}",
+            "submittedAt": "={{ $now.toISO() }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "073ddc2d-f5e0-4500-b10b-c4c246b095e9",
+      "name": "Store Invoice",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1024,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.submittedBy }}",
+        "subject": "Invoice Processed Successfully",
+        "message": "=<h2>Invoice Processed Successfully</h2>\n<p>Your invoice has been successfully processed and stored in our system.</p>\n<hr>\n<p><strong>Invoice Details:</strong></p>\n<ul>\n<li>Invoice Number: {{ $json.invoiceNumber }}</li>\n<li>Date: {{ $json.date }}</li>\n<li>Vendor: {{ $json.vendor }}</li>\n<li>Currency: {{ $json.currency }}</li>\n<li>Total Amount: {{ $json.totalAmount }}</li>\n</ul>\n<p>Thank you for your submission!</p>",
+        "options": {}
+      },
+      "id": "cd0ecc3e-60a4-4a52-ad93-e537bd3bbad8",
+      "name": "Send Success Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1248,
+        208
+      ],
+      "webhookId": "532159e4-4969-4108-833b-e962bad497bb"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "Invoice Processing Failed - Validation Error",
+        "message": "=<h2>Invoice Processing Failed</h2>\n<p>We were unable to process your invoice due to the following validation error:</p>\n<p><strong>{{ $json.errorMessage }}</strong></p>\n<p>Please review your invoice and submit it again with the correct information.</p>\n<hr>\n<p><strong>Extracted Data:</strong></p>\n<ul>\n<li>Invoice Number: {{ $json.invoiceData.invoiceNumber }}</li>\n<li>Date: {{ $json.invoiceData.date }}</li>\n<li>Vendor: {{ $json.invoiceData.vendor }}</li>\n<li>Currency: {{ $json.invoiceData.currency }}</li>\n<li>Total Amount: {{ $json.invoiceData.totalAmount }}</li>\n</ul>",
+        "options": {}
+      },
+      "id": "441578ce-946d-4232-af70-0bf378ff2c22",
+      "name": "Send Error Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1024,
+        16
+      ],
+      "webhookId": "f83e6364-fd34-434d-8830-adc035dbeec0"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "99c5d29e-753b-4632-92cd-61d25d4363a6",
+      "name": "Weekly Report Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -448,
+        544
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "filters": {
+          "conditions": []
+        },
+        "returnAll": true
+      },
+      "id": "2edc1a1c-ffbc-4d0d-bdbc-2b9208b35c86",
+      "name": "Fetch All Invoices",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -224,
+        544
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "invoiceList",
+              "value": "={{ $input.all().map(i => `Invoice #${i.json.invoiceNumber} - ${i.json.vendor} - ${i.json.currency} ${i.json.totalAmount} (${i.json.date})`).join(\"\\n\") }}",
+              "type": "string"
+            },
+            {
+              "id": "2",
+              "name": "totalCount",
+              "value": "={{ $input.all().length }}",
+              "type": "number"
+            },
+            {
+              "id": "3",
+              "name": "allInvoices",
+              "value": "={{ $input.all().map(i => i.json) }}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3b1c1a3e-5d21-4348-a7f4-6ba3c3ec68a1",
+      "name": "Prepare Invoice Summary",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        0,
+        544
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Generate a professional weekly spending report based on these {{ $json.totalCount }} invoices:\n\n{{ $json.invoiceList }}\n\nProvide:\n1. Total spending by currency\n2. Top 3 vendors by amount\n3. Average invoice amount\n4. Brief insights and trends\n\nFormat the report in clean HTML suitable for email.",
+        "options": {
+          "systemMessage": "You are a financial reporting assistant. Generate clear, professional spending reports in HTML format with proper headings, tables, and formatting."
+        }
+      },
+      "id": "18c2c7bd-9b59-4d60-bc04-1617b26a13e7",
+      "name": "Generate Weekly Report",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        224,
+        544
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4.1-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "56677f89-92ee-4832-964f-05b9eac4aa0c",
+      "name": "OpenAI GPT-4.1-mini Report",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        304,
+        768
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "<__PLACEHOLDER_VALUE__finance@company.com__>",
+        "subject": "=Weekly Spending Report - {{ $now.toFormat(\"MMMM d, yyyy\") }}",
+        "message": "={{ $json.output }}",
+        "options": {}
+      },
+      "id": "349d808b-96b4-4908-9155-a14d16c04977",
+      "name": "Send Weekly Report",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        576,
+        544
+      ],
+      "webhookId": "9ddf7865-3934-47ba-ba5a-1f03e8e485ac"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Invoice Submission Form": {
+      "main": [
+        [
+          {
+            "node": "Extract Invoice Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Invoice Text": {
+      "main": [
+        [
+          {
+            "node": "Extract Invoice Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Invoice Data": {
+      "main": [
+        [
+          {
+            "node": "Parse Invoice JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI GPT-4.1-mini": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Extract Invoice Data",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Invoice JSON": {
+      "main": [
+        [
+          {
+            "node": "Validate Invoice Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Invoice Data": {
+      "main": [
+        [
+          {
+            "node": "Check Validation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Validation": {
+      "main": [
+        [
+          {
+            "node": "Store Invoice",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Error Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store Invoice": {
+      "main": [
+        [
+          {
+            "node": "Send Success Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weekly Report Schedule": {
+      "main": [
+        [
+          {
+            "node": "Fetch All Invoices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch All Invoices": {
+      "main": [
+        [
+          {
+            "node": "Prepare Invoice Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Invoice Summary": {
+      "main": [
+        [
+          {
+            "node": "Generate Weekly Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Weekly Report": {
+      "main": [
+        [
+          {
+            "node": "Send Weekly Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI GPT-4.1-mini Report": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Generate Weekly Report",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "69de9182-5638-4698-a778-0bbca78ad89c",
+  "meta": {
+    "instanceId": "0074ff2ec3edf2aac97ceec971503313a174260648e2d19f237dd1400c9ec810"
+  },
+  "id": "G4pNwtjW80eDPfmq",
+  "tags": []
+}
