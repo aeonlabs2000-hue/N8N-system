@@ -1,0 +1,545 @@
+{
+  "name": "Multi-Agent YouTube Video Generation",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "928ebe5f-bc53-458b-9195-8d47f61d4375",
+      "name": "Start Workflow",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "Research trending topics and generate a compelling YouTube video idea. Use the Google Search Tool to find current trending topics, popular searches, and viral content. Return a video topic with relevant keywords and target audience.",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are a YouTube content strategist. Use the Google Search Tool to research trending topics, viral content, and popular searches. Generate creative video ideas based on current trends and audience interests."
+        }
+      },
+      "id": "d6685526-b1e4-41b9-90a2-a98888fcc88a",
+      "name": "1. Video Idea Generator",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        288,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "80325dce-565e-40e9-9d3c-f649a928b659",
+      "name": "OpenAI Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        224,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "c58caca7-01b5-4de0-9f55-8d8a91d323a3",
+      "name": "Google Search Tool",
+      "type": "@n8n/n8n-nodes-langchain.toolSerpApi",
+      "typeVersion": 1,
+      "position": [
+        352,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{ \"topic\": \"string\", \"keywords\": [\"string\"], \"targetAudience\": \"string\" }"
+      },
+      "id": "19523e6d-a8ef-4ab7-b1dd-2598380a02c3",
+      "name": "Structured Output",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        480,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Write a detailed video script for the topic: {{ $json.output.topic }}. Target audience: {{ $json.output.targetAudience }}. Include scene descriptions and narration for each scene. Make it engaging and optimized for YouTube.",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are an expert YouTube scriptwriter. Create engaging, well-structured scripts with clear scene breakdowns and compelling narration that keeps viewers engaged."
+        }
+      },
+      "id": "acc4b7a2-a65c-42a0-b0ad-5193f285cc65",
+      "name": "2. Script Writer",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        688,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{ \"script\": \"string\", \"scenes\": [{ \"sceneNumber\": 1, \"description\": \"string\", \"narration\": \"string\" }] }"
+      },
+      "id": "357ccd8a-7cfe-407c-952d-eaa588fbe017",
+      "name": "Script Output",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        768,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Create a detailed storyboard based on this script. For each scene, provide visual descriptions, shot types (close-up, wide shot, etc.), and estimated duration. Scenes: {{ $json.output.scenes }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are a professional storyboard artist. Create detailed visual plans for video production, specifying shot types, camera angles, and visual elements for each scene."
+        }
+      },
+      "id": "e317ce97-f22a-4653-a01f-a7520e8fe02e",
+      "name": "3. Storyboard Creator",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1040,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{ \"storyboard\": [{ \"sceneNumber\": 1, \"visualDescription\": \"string\", \"shotType\": \"string\", \"duration\": \"string\" }] }"
+      },
+      "id": "5ed7b703-e88d-48bc-bd6b-fd8451bb9ff3",
+      "name": "Storyboard Output",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1120,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "audio",
+        "input": "={{ $(\"2. Script Writer\").item.json.output.script }}",
+        "voice": "nova",
+        "options": {
+          "response_format": "mp3",
+          "binaryPropertyOutput": "voiceover"
+        }
+      },
+      "id": "a5c2f643-efb8-4e75-bb56-65c4845cf9ed",
+      "name": "4. Voiceover Generator",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.1,
+      "position": [
+        1392,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "<__PLACEHOLDER_VALUE__Stock footage API URL (e.g., Pexels API endpoint)__>",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "={{ $(\"1. Video Idea Generator\").item.json.output.keywords[0] }}"
+            },
+            {
+              "name": "per_page",
+              "value": "10"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "7e976703-437f-4fa3-9b95-36c9205dfdf8",
+      "name": "5. Stock Footage Collector",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1616,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "storyboard",
+              "value": "={{ $(\"3. Storyboard Creator\").item.json.output.storyboard }}",
+              "type": "object"
+            },
+            {
+              "id": "2",
+              "name": "footageUrls",
+              "value": "={{ $(\"5. Stock Footage Collector\").item.json.videos }}",
+              "type": "array"
+            },
+            {
+              "id": "3",
+              "name": "voiceoverFile",
+              "value": "voiceover",
+              "type": "string"
+            },
+            {
+              "id": "4",
+              "name": "editingNotes",
+              "value": "Apply transitions between scenes, sync footage with voiceover timing, add text overlays for key points",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "16c41b74-9eb7-43ee-a6f1-f36bf8d5d733",
+      "name": "6. Video Editing Instructions",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1840,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "<__PLACEHOLDER_VALUE__Royalty-free music API URL (e.g., Epidemic Sound, AudioJungle API)__>",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "mood",
+              "value": "upbeat"
+            },
+            {
+              "name": "genre",
+              "value": "electronic"
+            },
+            {
+              "name": "duration",
+              "value": "180"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "638c9ed8-fa72-4b9c-bbc9-08c5a06a4bde",
+      "name": "7. Music & Sound Effects",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2064,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "prompt": "=Create a compelling YouTube thumbnail for a video about: {{ $(\"1. Video Idea Generator\").item.json.output.topic }}. Make it eye-catching with bold text, vibrant colors, and engaging visuals. Include text overlay with the main topic.",
+        "options": {
+          "dalleQuality": "hd",
+          "size": "=1792x1024",
+          "style": "vivid",
+          "returnImageUrls": false,
+          "binaryPropertyOutput": "thumbnail"
+        }
+      },
+      "id": "1d289f17-61f9-4744-942e-b082aaf44f69",
+      "name": "8. Thumbnail Designer",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.1,
+      "position": [
+        2288,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Generate SEO-optimized YouTube metadata for this video. Topic: {{ $(\"1. Video Idea Generator\").item.json.output.topic }}. Keywords: {{ $(\"1. Video Idea Generator\").item.json.output.keywords }}. Create an engaging title (max 60 chars), detailed description with timestamps, relevant tags, and select the best category.",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are a YouTube SEO expert. Create metadata that maximizes discoverability and click-through rates. Use keywords strategically, write compelling descriptions, and select optimal tags."
+        }
+      },
+      "id": "abb4c5ae-ec66-4795-8bdd-5247a9f7c208",
+      "name": "9. Metadata Optimizer",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        2512,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{ \"title\": \"string\", \"description\": \"string\", \"tags\": [\"string\"], \"category\": \"string\" }"
+      },
+      "id": "3125472b-f4e8-4a3d-9464-5dbfcb9433d5",
+      "name": "Metadata Output",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        2592,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "video",
+        "operation": "upload",
+        "title": "={{ $(\"9. Metadata Optimizer\").item.json.output.title }}",
+        "regionCode": "US",
+        "categoryId": "28",
+        "binaryProperty": "<__PLACEHOLDER_VALUE__Binary field name containing the final edited video file__>",
+        "options": {
+          "description": "={{ $(\"9. Metadata Optimizer\").item.json.output.description }}",
+          "notifySubscribers": true,
+          "privacyStatus": "public",
+          "publicStatsViewable": true,
+          "tags": "={{ $(\"9. Metadata Optimizer\").item.json.output.tags.join(\",\") }}"
+        }
+      },
+      "id": "4e429829-280c-4d45-bb35-a80d93b61273",
+      "name": "10. YouTube Publisher",
+      "type": "n8n-nodes-base.youTube",
+      "typeVersion": 1,
+      "position": [
+        2864,
+        0
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Start Workflow": {
+      "main": [
+        [
+          {
+            "node": "1. Video Idea Generator",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1. Video Idea Generator": {
+      "main": [
+        [
+          {
+            "node": "2. Script Writer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "1. Video Idea Generator",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "2. Script Writer",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "3. Storyboard Creator",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "9. Metadata Optimizer",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Search Tool": {
+      "ai_tool": [
+        [
+          {
+            "node": "1. Video Idea Generator",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "1. Video Idea Generator",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Script Writer": {
+      "main": [
+        [
+          {
+            "node": "3. Storyboard Creator",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Script Output": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "2. Script Writer",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Storyboard Creator": {
+      "main": [
+        [
+          {
+            "node": "4. Voiceover Generator",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Storyboard Output": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "3. Storyboard Creator",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4. Voiceover Generator": {
+      "main": [
+        [
+          {
+            "node": "5. Stock Footage Collector",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5. Stock Footage Collector": {
+      "main": [
+        [
+          {
+            "node": "6. Video Editing Instructions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "6. Video Editing Instructions": {
+      "main": [
+        [
+          {
+            "node": "7. Music & Sound Effects",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "7. Music & Sound Effects": {
+      "main": [
+        [
+          {
+            "node": "8. Thumbnail Designer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "8. Thumbnail Designer": {
+      "main": [
+        [
+          {
+            "node": "9. Metadata Optimizer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "9. Metadata Optimizer": {
+      "main": [
+        [
+          {
+            "node": "10. YouTube Publisher",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Metadata Output": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "9. Metadata Optimizer",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "f3744020-baa2-49ca-8463-e4b9e3ecb921",
+  "meta": {
+    "instanceId": "0074ff2ec3edf2aac97ceec971503313a174260648e2d19f237dd1400c9ec810"
+  },
+  "id": "v3MFsYyLT2Q01rAC",
+  "tags": []
+}
