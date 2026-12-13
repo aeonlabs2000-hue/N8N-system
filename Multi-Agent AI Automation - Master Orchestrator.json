@@ -1,0 +1,404 @@
+{
+  "name": "Multi-Agent AI Automation - Master Orchestrator",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "90025ea0-b416-4e63-8c52-996868e6efe1",
+      "name": "Manual Start (Testing)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": "<__PLACEHOLDER_VALUE__Workflow ID of Ingest Agent workflow__>",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "151e209f-e939-4eb5-aa98-64a9f324187f",
+      "name": "Execute Ingest Agent",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        224,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": "<__PLACEHOLDER_VALUE__Workflow ID of Enrichment Agent workflow__>",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "a8db2839-bdbd-49a1-b55d-7c461b6057fe",
+      "name": "Execute Enrichment Agent",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        448,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": "<__PLACEHOLDER_VALUE__Workflow ID of Router Agent workflow__>",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "f5b32cc6-b6d4-434c-af77-2d980728f4c2",
+      "name": "Execute Router Agent",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        672,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": "<__PLACEHOLDER_VALUE__Workflow ID of Channel Executor workflow__>",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "25d49b00-38c8-45e4-a091-6b97add83d76",
+      "name": "Execute Channel Executor",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        896,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": "<__PLACEHOLDER_VALUE__Workflow ID of Reporting Agent workflow__>",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "3c9e5231-86df-46bd-8f8d-fbab38e90e1d",
+      "name": "Execute Reporting Agent",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        1120,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours"
+            }
+          ]
+        }
+      },
+      "id": "1c21647d-3968-4c99-9e47-3ec8ba5c3017",
+      "name": "Daily Health Check",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT COUNT(*) as total_leads, MAX(created_at) as last_lead FROM leads WHERE created_at > NOW() - INTERVAL '1 hour'",
+        "options": {}
+      },
+      "id": "c2c32c53-2533-404f-90fd-f7e3faad7259",
+      "name": "Health Check - DB",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        224,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "text": "=🏥 System Health Check\n\nLeads processed (last hour): {{ $json.total_leads }}\nLast lead: {{ $json.last_lead }}\nStatus: ✅ Operational",
+        "otherOptions": {}
+      },
+      "id": "8da35f00-cd7f-43a4-8617-246528d348a4",
+      "name": "Send Health Alert",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        448,
+        720
+      ],
+      "webhookId": "c379a6d5-41c8-4f87-9b74-a3c5f5277003"
+    },
+    {
+      "parameters": {},
+      "id": "90d9a9be-dfbd-4e2f-8e6f-0c1298029557",
+      "name": "Error Handler",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        944
+      ]
+    },
+    {
+      "parameters": {
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "list",
+          "value": "error_logs"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "workflow_id": "={{ $execution.id }}",
+            "error_message": "={{ $json.error?.message ?? \"Unknown error\" }}",
+            "error_stack": "={{ $json.error?.stack ?? \"No stack trace\" }}",
+            "created_at": "={{ $now.toISO() }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "80f3a87e-9087-4b48-bc2d-34ab84bbf6b9",
+      "name": "Log Error to DB",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        224,
+        944
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "text": "=🚨 CRITICAL ERROR\n\nWorkflow: {{ $execution.id }}\nError: {{ $json.error?.message ?? \"Unknown error\" }}\nTime: {{ $now.toISO() }}\n\nImmediate attention required!",
+        "otherOptions": {}
+      },
+      "id": "7356b344-6897-444d-9a4a-df064ad14aa7",
+      "name": "Alert Team - Error",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        448,
+        944
+      ],
+      "webhookId": "82c3bbae-a000-4e02-94b1-7ea469e38ec0"
+    },
+    {
+      "parameters": {
+        "sendTo": "<__PLACEHOLDER_VALUE__admin@yourcompany.com__>",
+        "subject": "=🚨 Multi-Agent System Error - {{ $now.toFormat(\"yyyy-MM-dd HH:mm\") }}",
+        "message": "=<h2>Critical System Error</h2><p><strong>Workflow ID:</strong> {{ $execution.id }}</p><p><strong>Error:</strong> {{ $json.error?.message ?? \"Unknown error\" }}</p><p><strong>Timestamp:</strong> {{ $now.toISO() }}</p>",
+        "options": {}
+      },
+      "id": "0aee92cf-147e-4c8c-b5c5-55d067022a50",
+      "name": "Email Alert - Error",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        944
+      ],
+      "webhookId": "9618e9dd-f0ba-4114-917a-1dd5fb71147d"
+    },
+    {
+      "parameters": {
+        "content": "## 🏗️ Multi-Agent AI System Architecture\n\n**5 Specialized Agents:**\n1️⃣ Ingest Agent - Multi-channel lead capture\n2️⃣ Enrichment Agent - Claude Opus 4.6 AI analysis\n3️⃣ Router Agent - Intelligent lead routing\n4️⃣ Channel Executor - FB/WA/LN/GA automation\n5️⃣ Reporting Agent - Analytics & audit\n\n**Infrastructure:**\n• n8n Queue Mode + Worker Nodes\n• PostgreSQL for persistence\n• Redis for queue management\n• Docker/Kubernetes deployment\n• VPS hosting (Pakistan region)",
+        "height": 400,
+        "width": 400,
+        "color": 6
+      },
+      "id": "83f2ded8-ca68-44ad-b653-194f9e38e819",
+      "name": "Sticky Note 4536e025",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 🚀 Deployment Instructions\n\n**VPS Setup (Pakistan Region):**\n1. Install Docker & Kubernetes\n2. Configure n8n in queue mode\n3. Deploy PostgreSQL + Redis\n4. Set up reverse proxy + TLS\n5. Configure monitoring (Prometheus/Grafana)\n\n**Environment Variables:**\n```\nEXECUTIONS_MODE=queue\nQUEUE_BULL_REDIS_HOST=redis\nDB_TYPE=postgresdb\nDB_POSTGRESDB_HOST=postgres\n```\n\n**Scale Workers:**\n```bash\nkubectl scale deployment n8n-worker --replicas=5\n```",
+        "height": 476,
+        "width": 400,
+        "color": 5
+      },
+      "id": "bcde4527-10cb-4492-809a-e98a47fd6c38",
+      "name": "Sticky Note 96d7c862",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        432,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 🔐 Required Credentials\n\n**Platform Credentials:**\n• Facebook Lead Ads OAuth2\n• WhatsApp Business API Key\n• LinkedIn OAuth2\n• Google Ads OAuth2\n• Anthropic API (Claude Opus 4.6)\n• PostgreSQL Connection\n• Slack OAuth2\n• Gmail OAuth2\n\n**Security:**\n• Store in n8n credential vault\n• Enable IP firewall\n• Configure DB backups\n• Set execution pruning",
+        "height": 372,
+        "width": 380,
+        "color": 4
+      },
+      "id": "c5b03528-e291-4cbd-a1af-914ed6a1e5aa",
+      "name": "Sticky Note e0a38265",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        928,
+        0
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manual Start (Testing)": {
+      "main": [
+        [
+          {
+            "node": "Execute Ingest Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute Ingest Agent": {
+      "main": [
+        [
+          {
+            "node": "Execute Enrichment Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute Enrichment Agent": {
+      "main": [
+        [
+          {
+            "node": "Execute Router Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute Router Agent": {
+      "main": [
+        [
+          {
+            "node": "Execute Channel Executor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute Channel Executor": {
+      "main": [
+        [
+          {
+            "node": "Execute Reporting Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily Health Check": {
+      "main": [
+        [
+          {
+            "node": "Health Check - DB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Health Check - DB": {
+      "main": [
+        [
+          {
+            "node": "Send Health Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Error Handler": {
+      "main": [
+        [
+          {
+            "node": "Log Error to DB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Error to DB": {
+      "main": [
+        [
+          {
+            "node": "Alert Team - Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert Team - Error": {
+      "main": [
+        [
+          {
+            "node": "Email Alert - Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "57024606-b9d3-47b7-80b2-25733fdcc410",
+  "meta": {
+    "instanceId": "0074ff2ec3edf2aac97ceec971503313a174260648e2d19f237dd1400c9ec810"
+  },
+  "id": "8JsHgWpfJzB876pg",
+  "tags": []
+}
