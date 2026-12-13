@@ -1,0 +1,1084 @@
+{
+  "name": "Customer Support AI Agent Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "q": "<__PLACEHOLDER_VALUE__Gmail search query (e.g., \"to:support@company.com\" or \"label:support\")__>",
+          "readStatus": "unread"
+        },
+        "options": {}
+      },
+      "id": "f3275a1f-8c61-4bec-9f23-5993261aff22",
+      "name": "New Support Email",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -880,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analyze this customer support email and classify it:\n\nFrom: {{ $json.from }}\nSubject: {{ $json.subject }}\nMessage: {{ $json.text }}\n\nProvide:\n1. Category: Billing, Technical, General, Account, or Product\n2. Urgency: Low, Medium, High, or Critical\n3. Sentiment: Positive, Neutral, or Negative\n4. Summary: Brief 1-sentence summary\n5. Suggested Response: Draft a helpful, professional response\n6. Requires Human Escalation: true if complex/angry, false if routine",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are an expert customer support ticket classifier. Analyze emails accurately and provide structured classification data."
+        }
+      },
+      "id": "b1b59316-8482-418f-a7d3-f35c8ce787c9",
+      "name": "AI Ticket Classifier",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -576,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "id": "e5efe7ab-0116-431f-8f2b-4603007de592",
+      "name": "OpenAI GPT-5 Mini",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        -560,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": {
+          "category": "Technical",
+          "urgency": "High",
+          "sentiment": "Negative",
+          "summary": "Customer unable to log in due to invalid credentials error",
+          "suggestedResponse": "Draft response text",
+          "requiresHumanEscalation": true
+        }
+      },
+      "id": "e4ef26e9-1028-41b1-bb5a-b675ca4f2693",
+      "name": "Classification Schema",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        -432,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "memoryKey": {
+          "__rl": true,
+          "mode": "id",
+          "value": "support_kb"
+        }
+      },
+      "id": "043ea6c0-f40c-4c9b-90cd-3d8a424081db",
+      "name": "Load Knowledge Base",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.3,
+      "position": [
+        -208,
+        96
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "bee60a78-d3a4-4d82-87cf-267e9b3f1f52",
+      "name": "OpenAI Embeddings",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        -208,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "jsonMode": "expressionData",
+        "jsonData": "={{ [{\"text\": \"Password Reset: Go to login page, click Forgot Password, enter email, check inbox for reset link. Link expires in 24 hours.\"}, {\"text\": \"Account Locked: After 5 failed login attempts, accounts are locked for 30 minutes. Contact support to unlock immediately.\"}, {\"text\": \"Two-Factor Authentication: Enable in Settings > Security. Use authenticator app or SMS. Required for admin accounts.\"}, {\"text\": \"Billing Issues: Invoices sent monthly. Payment methods: credit card, PayPal, bank transfer. Contact billing@company.com for disputes.\"}, {\"text\": \"Product Features: Premium plan includes advanced analytics, API access, priority support. Standard plan has basic features only.\"}] }}",
+        "options": {}
+      },
+      "id": "483178a7-4e08-41c5-bf25-121af069b048",
+      "name": "Knowledge Base Loader",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        -80,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Customer Query: {{ $(\"AI Ticket Classifier\").item.json.output.summary }}\n\nUse the knowledge base to provide an accurate, helpful response. If the knowledge base does not contain relevant information, say so clearly.",
+        "options": {
+          "systemMessage": "You are a helpful customer support assistant. Use the knowledge base retriever tool to find accurate information and provide clear, professional responses. Always cite the knowledge base when possible."
+        }
+      },
+      "id": "2103929d-e252-4f3f-b697-e7c7c4f84d77",
+      "name": "Generate KB Response",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -208,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {
+          "temperature": 0.3
+        }
+      },
+      "id": "b2da42c4-0e93-4dd4-891b-f3c40a698672",
+      "name": "OpenAI for Knowledge Base",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        -144,
+        832
+      ]
+    },
+    {
+      "parameters": {
+        "topK": 3
+      },
+      "id": "9e398ab4-bcdf-486b-9bde-956c5b4603da",
+      "name": "KB Retriever",
+      "type": "@n8n/n8n-nodes-langchain.retrieverVectorStore",
+      "typeVersion": 1,
+      "position": [
+        -576,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "memoryKey": {
+          "__rl": true,
+          "mode": "id",
+          "value": "support_kb"
+        }
+      },
+      "id": "35f2d898-0c4d-4208-8b74-6acf05715177",
+      "name": "Knowledge Base Vector Store",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.3,
+      "position": [
+        -944,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $(\"AI Ticket Classifier\").item.json.output.requiresHumanEscalation }}",
+                    "rightValue": true,
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Escalate to Human"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $(\"AI Ticket Classifier\").item.json.output.urgency }}",
+                    "rightValue": "Critical",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Critical - Auto Respond & Escalate"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $(\"AI Ticket Classifier\").item.json.output.urgency }}",
+                    "rightValue": "Low",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Auto Respond Only"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "Medium/High - Respond & Log"
+        }
+      },
+      "id": "c02e8f19-5dcf-442b-a6d8-2bdb7eaf359a",
+      "name": "Route by Urgency & Escalation",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        144,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "emailTo",
+              "value": "={{ $(\"New Support Email\").item.json.from }}",
+              "type": "string"
+            },
+            {
+              "id": "2",
+              "name": "emailSubject",
+              "value": "=Re: {{ $(\"New Support Email\").item.json.subject }}",
+              "type": "string"
+            },
+            {
+              "id": "3",
+              "name": "emailBody",
+              "value": "={{ $(\"Generate KB Response\").item.json.output }}\n\nBest regards,\nSupport Team\n\nTicket ID: {{ $(\"New Support Email\").item.json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "4",
+              "name": "category",
+              "value": "={{ $(\"AI Ticket Classifier\").item.json.output.category }}",
+              "type": "string"
+            },
+            {
+              "id": "5",
+              "name": "urgency",
+              "value": "={{ $(\"AI Ticket Classifier\").item.json.output.urgency }}",
+              "type": "string"
+            },
+            {
+              "id": "6",
+              "name": "sentiment",
+              "value": "={{ $(\"AI Ticket Classifier\").item.json.output.sentiment }}",
+              "type": "string"
+            },
+            {
+              "id": "7",
+              "name": "summary",
+              "value": "={{ $(\"AI Ticket Classifier\").item.json.output.summary }}",
+              "type": "string"
+            },
+            {
+              "id": "8",
+              "name": "originalFrom",
+              "value": "={{ $(\"New Support Email\").item.json.from }}",
+              "type": "string"
+            },
+            {
+              "id": "9",
+              "name": "originalSubject",
+              "value": "={{ $(\"New Support Email\").item.json.subject }}",
+              "type": "string"
+            },
+            {
+              "id": "10",
+              "name": "ticketId",
+              "value": "={{ $(\"New Support Email\").item.json.id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ebcc620c-ef3b-429d-a196-dfec859e3fe5",
+      "name": "Prepare Escalation",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        368,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.emailTo }}",
+        "subject": "={{ $json.emailSubject }}",
+        "emailType": "text",
+        "message": "={{ $json.emailBody }}",
+        "options": {}
+      },
+      "id": "387238aa-8644-4534-871d-d509c6c4e7c3",
+      "name": "Send Escalation Reply",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        368,
+        320
+      ],
+      "webhookId": "fcdc018f-7a1f-48a1-a4b7-5df87bb3e4fb"
+    },
+    {
+      "parameters": {
+        "project": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "issueType": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "summary": "={{ $(\"Prepare Escalation\").item.json.summary }}",
+        "additionalFields": {
+          "description": "=Category: {{ $(\"Prepare Escalation\").item.json.category }}\nUrgency: {{ $(\"Prepare Escalation\").item.json.urgency }}\nSentiment: {{ $(\"Prepare Escalation\").item.json.sentiment }}\n\nOriginal Email:\nFrom: {{ $(\"Prepare Escalation\").item.json.originalFrom }}\nSubject: {{ $(\"Prepare Escalation\").item.json.originalSubject }}\n\nAI Summary: {{ $(\"Prepare Escalation\").item.json.summary }}\n\nTicket ID: {{ $(\"Prepare Escalation\").item.json.ticketId }}",
+          "priority": {
+            "__rl": true,
+            "mode": "list",
+            "value": ""
+          }
+        }
+      },
+      "id": "59bb298d-85df-4179-992c-9c54428cbc28",
+      "name": "Create Escalation Jira",
+      "type": "n8n-nodes-base.jira",
+      "typeVersion": 1,
+      "position": [
+        592,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "text": "=🚨 *Escalated Support Ticket*\n\n*Category:* {{ $(\"Prepare Escalation\").item.json.category }}\n*Urgency:* {{ $(\"Prepare Escalation\").item.json.urgency }}\n*Sentiment:* {{ $(\"Prepare Escalation\").item.json.sentiment }}\n\n*Summary:* {{ $(\"Prepare Escalation\").item.json.summary }}\n\n*From:* {{ $(\"Prepare Escalation\").item.json.originalFrom }}\n*Subject:* {{ $(\"Prepare Escalation\").item.json.originalSubject }}\n\n*Jira Ticket:* {{ $(\"Create Escalation Jira\").item.json.key }}",
+        "otherOptions": {}
+      },
+      "id": "6a370ad7-7e32-4e2d-91a4-7c0bf2c50212",
+      "name": "Notify Escalation Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        816,
+        320
+      ],
+      "webhookId": "31dabff3-d15b-45c0-807e-fa55ed4c9096"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticketId": "={{ $(\"Notify Escalation Slack\").item.json.ticketId }}",
+            "category": "={{ $(\"Notify Escalation Slack\").item.json.category }}",
+            "urgency": "={{ $(\"Notify Escalation Slack\").item.json.urgency }}",
+            "sentiment": "={{ $(\"Notify Escalation Slack\").item.json.sentiment }}",
+            "summary": "={{ $(\"Notify Escalation Slack\").item.json.summary }}",
+            "customerEmail": "={{ $(\"Notify Escalation Slack\").item.json.originalFrom }}",
+            "subject": "={{ $(\"Notify Escalation Slack\").item.json.originalSubject }}",
+            "jiraKey": "={{ $(\"Create Escalation Jira\").item.json.key ?? \"N/A\" }}",
+            "autoResponded": "={{ true }}",
+            "escalated": "={{ true }}",
+            "timestamp": "={{ $now.toISO() }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "83bbdae2-075c-4a8e-9eca-a80962c42c71",
+      "name": "Log Escalation",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1040,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "emailTo",
+              "value": "={{ $(\"New Support Email\").item.json.from }}",
+              "type": "string"
+            },
+            {
+              "id": "2",
+              "name": "emailSubject",
+              "value": "=Re: {{ $(\"New Support Email\").item.json.subject }}",
+              "type": "string"
+            },
+            {
+              "id": "3",
+              "name": "emailBody",
+              "value": "={{ $(\"Generate KB Response\").item.json.output }}\n\nBest regards,\nSupport Team\n\nTicket ID: {{ $(\"New Support Email\").item.json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "4",
+              "name": "category",
+              "value": "={{ $(\"AI Ticket Classifier\").item.json.output.category }}",
+              "type": "string"
+            },
+            {
+              "id": "5",
+              "name": "urgency",
+              "value": "={{ $(\"AI Ticket Classifier\").item.json.output.urgency }}",
+              "type": "string"
+            },
+            {
+              "id": "6",
+              "name": "sentiment",
+              "value": "={{ $(\"AI Ticket Classifier\").item.json.output.sentiment }}",
+              "type": "string"
+            },
+            {
+              "id": "7",
+              "name": "summary",
+              "value": "={{ $(\"AI Ticket Classifier\").item.json.output.summary }}",
+              "type": "string"
+            },
+            {
+              "id": "8",
+              "name": "originalFrom",
+              "value": "={{ $(\"New Support Email\").item.json.from }}",
+              "type": "string"
+            },
+            {
+              "id": "9",
+              "name": "originalSubject",
+              "value": "={{ $(\"New Support Email\").item.json.subject }}",
+              "type": "string"
+            },
+            {
+              "id": "10",
+              "name": "ticketId",
+              "value": "={{ $(\"New Support Email\").item.json.id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "10455606-864d-4bfe-8795-3a1ddf403e57",
+      "name": "Prepare Critical",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        368,
+        896
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.emailTo }}",
+        "subject": "={{ $json.emailSubject }}",
+        "emailType": "text",
+        "message": "={{ $json.emailBody }}",
+        "options": {}
+      },
+      "id": "c8841942-9a04-4e8e-989a-4ba21bc353f3",
+      "name": "Send Critical Reply",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        368,
+        1088
+      ],
+      "webhookId": "f5cb34de-f903-47d4-82e7-dcfe20f97d06"
+    },
+    {
+      "parameters": {
+        "project": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "issueType": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "summary": "={{ $(\"Prepare Critical\").item.json.summary }}",
+        "additionalFields": {
+          "description": "=Category: {{ $(\"Prepare Critical\").item.json.category }}\nUrgency: {{ $(\"Prepare Critical\").item.json.urgency }}\nSentiment: {{ $(\"Prepare Critical\").item.json.sentiment }}\n\nOriginal Email:\nFrom: {{ $(\"Prepare Critical\").item.json.originalFrom }}\nSubject: {{ $(\"Prepare Critical\").item.json.originalSubject }}\n\nAI Summary: {{ $(\"Prepare Critical\").item.json.summary }}\n\nTicket ID: {{ $(\"Prepare Critical\").item.json.ticketId }}",
+          "priority": {
+            "__rl": true,
+            "mode": "list",
+            "value": ""
+          }
+        }
+      },
+      "id": "2430b5e8-e0ad-4198-83f4-f07e9b88c3b2",
+      "name": "Create Critical Jira",
+      "type": "n8n-nodes-base.jira",
+      "typeVersion": 1,
+      "position": [
+        592,
+        1088
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "text": "=🚨 *CRITICAL Support Ticket*\n\n*Category:* {{ $(\"Prepare Critical\").item.json.category }}\n*Urgency:* {{ $(\"Prepare Critical\").item.json.urgency }}\n*Sentiment:* {{ $(\"Prepare Critical\").item.json.sentiment }}\n\n*Summary:* {{ $(\"Prepare Critical\").item.json.summary }}\n\n*From:* {{ $(\"Prepare Critical\").item.json.originalFrom }}\n*Subject:* {{ $(\"Prepare Critical\").item.json.originalSubject }}\n\n*Jira Ticket:* {{ $(\"Create Critical Jira\").item.json.key }}",
+        "otherOptions": {}
+      },
+      "id": "ec4b0092-b94e-4682-9016-6661c25f3230",
+      "name": "Notify Critical Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        816,
+        1088
+      ],
+      "webhookId": "1b0cac2c-1412-4555-8b2c-7166427cd1df"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticketId": "={{ $(\"Notify Critical Slack\").item.json.ticketId }}",
+            "category": "={{ $(\"Notify Critical Slack\").item.json.category }}",
+            "urgency": "={{ $(\"Notify Critical Slack\").item.json.urgency }}",
+            "sentiment": "={{ $(\"Notify Critical Slack\").item.json.sentiment }}",
+            "summary": "={{ $(\"Notify Critical Slack\").item.json.summary }}",
+            "customerEmail": "={{ $(\"Notify Critical Slack\").item.json.originalFrom }}",
+            "subject": "={{ $(\"Notify Critical Slack\").item.json.originalSubject }}",
+            "jiraKey": "={{ $(\"Create Critical Jira\").item.json.key ?? \"N/A\" }}",
+            "autoResponded": "={{ true }}",
+            "escalated": "={{ true }}",
+            "timestamp": "={{ $now.toISO() }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "f2b9c55c-5f04-4b95-86ee-8683ffaa0034",
+      "name": "Log Critical",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1040,
+        1088
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "emailTo",
+              "value": "={{ $(\"New Support Email\").item.json.from }}",
+              "type": "string"
+            },
+            {
+              "id": "2",
+              "name": "emailSubject",
+              "value": "=Re: {{ $(\"New Support Email\").item.json.subject }}",
+              "type": "string"
+            },
+            {
+              "id": "3",
+              "name": "emailBody",
+              "value": "={{ $(\"Generate KB Response\").item.json.output }}\n\nBest regards,\nSupport Team\n\nTicket ID: {{ $(\"New Support Email\").item.json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "4",
+              "name": "category",
+              "value": "={{ $(\"AI Ticket Classifier\").item.json.output.category }}",
+              "type": "string"
+            },
+            {
+              "id": "5",
+              "name": "urgency",
+              "value": "={{ $(\"AI Ticket Classifier\").item.json.output.urgency }}",
+              "type": "string"
+            },
+            {
+              "id": "6",
+              "name": "sentiment",
+              "value": "={{ $(\"AI Ticket Classifier\").item.json.output.sentiment }}",
+              "type": "string"
+            },
+            {
+              "id": "7",
+              "name": "summary",
+              "value": "={{ $(\"AI Ticket Classifier\").item.json.output.summary }}",
+              "type": "string"
+            },
+            {
+              "id": "8",
+              "name": "originalFrom",
+              "value": "={{ $(\"New Support Email\").item.json.from }}",
+              "type": "string"
+            },
+            {
+              "id": "9",
+              "name": "originalSubject",
+              "value": "={{ $(\"New Support Email\").item.json.subject }}",
+              "type": "string"
+            },
+            {
+              "id": "10",
+              "name": "ticketId",
+              "value": "={{ $(\"New Support Email\").item.json.id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "dd724d2f-3cab-4fe6-850d-3a321253b095",
+      "name": "Prepare Auto Response",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        368,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.emailTo }}",
+        "subject": "={{ $json.emailSubject }}",
+        "emailType": "text",
+        "message": "={{ $json.emailBody }}",
+        "options": {}
+      },
+      "id": "4f684f23-d21c-4a2f-a06c-3880dd3d69a1",
+      "name": "Send Auto Reply",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        368,
+        704
+      ],
+      "webhookId": "352646de-4936-43cd-a72b-620306c1c741"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticketId": "={{ $(\"Send Auto Reply\").item.json.ticketId }}",
+            "category": "={{ $(\"Send Auto Reply\").item.json.category }}",
+            "urgency": "={{ $(\"Send Auto Reply\").item.json.urgency }}",
+            "sentiment": "={{ $(\"Send Auto Reply\").item.json.sentiment }}",
+            "summary": "={{ $(\"Send Auto Reply\").item.json.summary }}",
+            "customerEmail": "={{ $(\"Send Auto Reply\").item.json.originalFrom }}",
+            "subject": "={{ $(\"Send Auto Reply\").item.json.originalSubject }}",
+            "jiraKey": "={{ \"N/A\" }}",
+            "autoResponded": "={{ true }}",
+            "escalated": "={{ false }}",
+            "timestamp": "={{ $now.toISO() }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "8424665e-bb6a-4915-a779-95095752833d",
+      "name": "Log Ticket Analytics",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        592,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.emailTo }}",
+        "subject": "={{ $json.emailSubject }}",
+        "emailType": "text",
+        "message": "={{ $json.emailBody }}",
+        "options": {}
+      },
+      "id": "24cb9f7f-e2e0-439e-bbd2-d4c637a2676a",
+      "name": "Send Medium/High Reply",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        -944,
+        1312
+      ],
+      "webhookId": "bd40a908-eacf-47dd-8135-f1d69c628cb4"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticketId": "={{ $(\"Send Medium/High Reply\").item.json.ticketId }}",
+            "category": "={{ $(\"Send Medium/High Reply\").item.json.category }}",
+            "urgency": "={{ $(\"Send Medium/High Reply\").item.json.urgency }}",
+            "sentiment": "={{ $(\"Send Medium/High Reply\").item.json.sentiment }}",
+            "summary": "={{ $(\"Send Medium/High Reply\").item.json.summary }}",
+            "customerEmail": "={{ $(\"Send Medium/High Reply\").item.json.originalFrom }}",
+            "subject": "={{ $(\"Send Medium/High Reply\").item.json.originalSubject }}",
+            "jiraKey": "={{ \"N/A\" }}",
+            "autoResponded": "={{ true }}",
+            "escalated": "={{ false }}",
+            "timestamp": "={{ $now.toISO() }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "d0824314-212f-4de8-9baa-e4b814fabd42",
+      "name": "Log Medium/High",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -720,
+        1312
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "New Support Email": {
+      "main": [
+        [
+          {
+            "node": "AI Ticket Classifier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Ticket Classifier": {
+      "main": [
+        [
+          {
+            "node": "Load Knowledge Base",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Generate KB Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI GPT-5 Mini": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Ticket Classifier",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classification Schema": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Ticket Classifier",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Embeddings": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Load Knowledge Base",
+            "type": "ai_embedding",
+            "index": 0
+          },
+          {
+            "node": "Knowledge Base Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Knowledge Base Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Load Knowledge Base",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate KB Response": {
+      "main": [
+        [
+          {
+            "node": "Route by Urgency & Escalation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI for Knowledge Base": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Generate KB Response",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Knowledge Base Vector Store": {
+      "ai_vectorStore": [
+        [
+          {
+            "node": "KB Retriever",
+            "type": "ai_vectorStore",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Urgency & Escalation": {
+      "main": [
+        [
+          {
+            "node": "Prepare Escalation",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send Escalation Reply",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send Critical Reply",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send Auto Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Critical",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Auto Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Escalation Reply": {
+      "main": [
+        [
+          {
+            "node": "Create Escalation Jira",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Escalation Jira": {
+      "main": [
+        [
+          {
+            "node": "Notify Escalation Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify Escalation Slack": {
+      "main": [
+        [
+          {
+            "node": "Log Escalation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Critical Reply": {
+      "main": [
+        [
+          {
+            "node": "Create Critical Jira",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Critical Jira": {
+      "main": [
+        [
+          {
+            "node": "Notify Critical Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify Critical Slack": {
+      "main": [
+        [
+          {
+            "node": "Log Critical",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Auto Reply": {
+      "main": [
+        [
+          {
+            "node": "Log Ticket Analytics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Medium/High Reply": {
+      "main": [
+        [
+          {
+            "node": "Log Medium/High",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "39cc1dfd-3c74-4c20-a972-ca530930c2df",
+  "meta": {
+    "instanceId": "0074ff2ec3edf2aac97ceec971503313a174260648e2d19f237dd1400c9ec810"
+  },
+  "id": "VNqtPFQ205FscoIb",
+  "tags": []
+}
