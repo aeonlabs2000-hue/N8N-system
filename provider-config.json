@@ -1,0 +1,21 @@
+{
+  "openai": {
+    "endpoint": "https://api.openai.com/v1/responses",
+    "model": "gpt-6-luna",
+    "credential": "n8n Header Auth: Authorization: Bearer <stored in credential>"
+  },
+  "anthropic": {
+    "endpoint": "https://api.anthropic.com/v1/messages",
+    "model": "claude-opus-5",
+    "headers": {
+      "anthropic-version": "2023-06-01",
+      "content-type": "application/json"
+    },
+    "credential": "n8n Header Auth: x-api-key <stored in credential>"
+  },
+  "elevenlabs": {
+    "create_agent_endpoint": "https://api.elevenlabs.io/v1/convai/agents/create",
+    "credential": "n8n Header Auth: xi-api-key <stored in credential>",
+    "integration": "Provision voice agents separately; pass transcripts/feedback into company-task webhook or secure callback workflow."
+  }
+}
