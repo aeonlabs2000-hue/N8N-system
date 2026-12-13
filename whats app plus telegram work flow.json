@@ -1,0 +1,840 @@
+{
+  "name": "whats app plus telegram work flow",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "7aa1828a-4023-4113-811e-d5c41d3e6d59",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "position": [
+        0,
+        784
+      ],
+      "webhookId": "f01d522b-e6d4-4167-b882-93cd7342a5f0",
+      "typeVersion": 1.2
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "97b4a02e-f409-4312-b04f-a61ebe579e0a",
+              "name": "superGroupID",
+              "type": "number",
+              "value": -1003071123489
+            },
+            {
+              "id": "3356c433-668f-44a7-9851-57e3181b7119",
+              "name": "message",
+              "type": "string",
+              "value": "={{ $json.message.text }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f265c638-2786-4be1-92cf-07f02938caa8",
+      "name": "Filter messages that are replies in topics",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        224,
+        784
+      ],
+      "typeVersion": 3.4
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "wa_tg_threads",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "telegram_topic_id",
+              "keyValue": "={{ $('Telegram Trigger').item.json.message.message_thread_id }}"
+            }
+          ]
+        }
+      },
+      "id": "af1ecd1a-8858-4d06-bced-2d09697fbc9c",
+      "name": "Get a row",
+      "type": "n8n-nodes-base.supabase",
+      "position": [
+        672,
+        784
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "792860623405890",
+        "recipientPhoneNumber": "={{ $json.phone_e164 }}",
+        "textBody": "={{ $('Filter messages that are replies in topics').item.json.message }}",
+        "additionalFields": {}
+      },
+      "id": "f82b3b7b-fc38-47a0-9fe2-f81d1b049dc2",
+      "name": "Send message",
+      "type": "n8n-nodes-base.whatsApp",
+      "position": [
+        896,
+        784
+      ],
+      "webhookId": "ecdc6fc4-41c2-4469-b1d9-d945342eb30d",
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "9ed4e660-862c-4c52-9406-5800772318ab",
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              },
+              "leftValue": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+              "rightValue": "={{ $json.superGroupID }}"
+            },
+            {
+              "id": "49a7f363-676b-4b4c-bcc2-7aa027cad020",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              },
+              "leftValue": "={{ $json.message }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "987e620c-1450-4110-96c4-effb221e33da",
+      "name": "If",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        448,
+        784
+      ],
+      "typeVersion": 2.2
+    },
+    {
+      "parameters": {
+        "tableId": "wa_tg_threads",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "phone_e164",
+              "fieldValue": "={{ $('Customer Details').item.json.CustomerPhone }}"
+            },
+            {
+              "fieldId": "telegram_topic_id",
+              "fieldValue": "={{ $json.result.message_thread_id }}"
+            },
+            {
+              "fieldId": "supergroup_id",
+              "fieldValue": "={{ $('Set Telegram SuperGroupID').item.json.superGroupID }}"
+            }
+          ]
+        }
+      },
+      "id": "1a52a26e-feb4-441a-a09d-81c45623dd96",
+      "name": "Create a row",
+      "type": "n8n-nodes-base.supabase",
+      "position": [
+        2048,
+        288
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "advanced": true,
+        "mergeByFields": {
+          "values": [
+            {
+              "field1": "customerPhone",
+              "field2": "phone_e164"
+            }
+          ]
+        },
+        "joinMode": "={{\n  $items(\"Get existing customer details\").length > 0\n    ? \"enrichInput1\"\n    : \"enrichInput2\"\n}}",
+        "options": {}
+      },
+      "id": "e2627c26-52c1-43ce-afcb-0fd5d0ecadb4",
+      "name": "Merge",
+      "type": "n8n-nodes-base.merge",
+      "position": [
+        480,
+        192
+      ],
+      "typeVersion": 3.2
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "795e3408-59ba-4960-855c-86e4892780ce",
+              "name": "superGroupID",
+              "type": "string",
+              "value": "-1+1234567890"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "037a2960-6e4a-456a-90ab-2aa71ebf64f0",
+      "name": "Set Telegram SuperGroupID",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        704,
+        192
+      ],
+      "typeVersion": 3.4
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "352358ab-778a-4ada-af03-1374ca1361ca",
+              "name": "customerName",
+              "type": "string",
+              "value": "={{ $('When Executed by Another Workflow').item.json.customerName }}"
+            },
+            {
+              "id": "c3155a8e-6ca7-4a32-9dc6-35f2e5d42402",
+              "name": "CustomerPhone",
+              "type": "string",
+              "value": "={{ $('When Executed by Another Workflow').item.json.customerPhone }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2769cebc-dd71-4a4f-9bed-46f6a308e51c",
+      "name": "Customer Details",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        928,
+        288
+      ],
+      "typeVersion": 3.4
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "advanced": true,
+        "mergeByFields": {
+          "values": [
+            {
+              "field1": "CustomerPhone",
+              "field2": "phone_number"
+            }
+          ]
+        },
+        "joinMode": "={{\n  $items(\"Get customer by phone\").length > 0\n    ? \"enrichInput1\"\n    : \"enrichInput2\"\n}}",
+        "options": {}
+      },
+      "id": "9bf8be43-73fa-478d-8180-ac89a4d0af5a",
+      "name": "Merge1",
+      "type": "n8n-nodes-base.merge",
+      "position": [
+        1152,
+        192
+      ],
+      "typeVersion": 3.2
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "wa_tg_threads",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "phone_e164",
+              "keyValue": "={{ $json.customerPhone }}"
+            },
+            {
+              "keyName": "supergroup_id",
+              "keyValue": "-1+1234567890"
+            }
+          ]
+        }
+      },
+      "id": "0b3a0cb7-9f60-41cc-9514-b9d36f98316b",
+      "name": "Get existing customer details",
+      "type": "n8n-nodes-base.supabase",
+      "position": [
+        256,
+        192
+      ],
+      "typeVersion": 1,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "orders",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "phone_number",
+              "keyValue": "={{ $('When Executed by Another Workflow').item.json.customerPhone }}"
+            }
+          ]
+        }
+      },
+      "id": "627a0497-7904-4990-a4c6-32fe4b642f24",
+      "name": "Get customer by phone",
+      "type": "n8n-nodes-base.supabase",
+      "position": [
+        928,
+        96
+      ],
+      "typeVersion": 1,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e99bc702-7e77-493b-a221-331f8a1f4932",
+              "name": "CustomerName",
+              "type": "string",
+              "value": "={{\n  $items(\"Get customer by phone\").length > 0\n    ? $items(\"Get customer by phone\")[0].json.customer_name + \" (\" + $items(\"Get customer by phone\")[0].json.phone_number + \")\"\n    : $json.customerName + \" (\" + $items(\"Customer Details\")[0].json.CustomerPhone + \")\"\n}}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2aa6bf4a-49be-4a2f-8d76-cf8480ee71ac",
+      "name": "Set Customer Name",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        1376,
+        192
+      ],
+      "typeVersion": 3.4
+    },
+    {
+      "parameters": {
+        "content": "## Outgoing Telegram Messages to WhatsApp",
+        "height": 368,
+        "width": 1280,
+        "color": 4
+      },
+      "id": "480a3e75-c813-4102-9b4b-e2cefa82af07",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -80,
+        656
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "## Incoming WhatsApp message to Telegram",
+        "height": 464,
+        "width": 2608,
+        "color": 5
+      },
+      "id": "8c307771-b84f-4197-b188-4b580241d3e4",
+      "name": "Sticky Note1",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -64,
+        16
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "updates": [
+          "messages"
+        ],
+        "options": {}
+      },
+      "id": "75d63410-debf-4630-b16c-963106c3463d",
+      "name": "WhatsApp Trigger",
+      "type": "n8n-nodes-base.whatsAppTrigger",
+      "position": [
+        32,
+        192
+      ],
+      "webhookId": "65cddbc5-d5db-47a5-b193-cac3be0348bc",
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.telegram.org/bot<your_bot_token>/sendMessage",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "chat_id",
+              "value": "={{ $('Set Telegram SuperGroupID').item.json.superGroupID }}"
+            },
+            {
+              "name": "message_thread_id",
+              "value": "={{ $items(\"Get existing customer details\").last().json.telegram_topic_id }}"
+            },
+            {
+              "name": "text",
+              "value": "={{ $('When Executed by Another Workflow').item.json.customerMessage }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e8e42091-b0ab-4129-9211-42a9df338d37",
+      "name": "Send Telegram Message to existing topic",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        1840,
+        96
+      ],
+      "typeVersion": 4.2
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.telegram.org/bot<your_bot_token>/createForumTopic",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "chat_id",
+              "value": "={{ $('Set Telegram SuperGroupID').item.json.superGroupID }}"
+            },
+            {
+              "name": "name",
+              "value": "={{ $('Set Customer Name').item.json.CustomerName }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "93e3bae2-c13b-42ab-b13b-80ec560700df",
+      "name": "Create a Telegram Topic",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        1824,
+        288
+      ],
+      "typeVersion": 4.2
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.telegram.org/bot<your_bot_token>/sendMessage",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "chat_id",
+              "value": "={{ $('Set Telegram SuperGroupID').item.json.superGroupID }}"
+            },
+            {
+              "name": "message_thread_id",
+              "value": "={{ $('Create a Telegram Topic').item.json.result.message_thread_id }}"
+            },
+            {
+              "name": "text",
+              "value": "={{ $('When Executed by Another Workflow').item.json.customerMessage }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "bcf609d6-3edd-4078-8fe5-d79b5e36d013",
+      "name": "Send a Telegram message to topic",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        2272,
+        288
+      ],
+      "typeVersion": 4.2
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "528f9f5c-3ac7-4eb2-ad0f-a42416fc79af",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $items('Get existing customer details').length > 0 }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a701e39d-d533-44a9-a5a1-7021ebdeebf7",
+      "name": "Check existing conversation or not",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        1600,
+        192
+      ],
+      "typeVersion": 2.2
+    },
+    {
+      "parameters": {
+        "content": "### Send a WhatsApp message from a new number.\n\nCheck if a new Telegram topic is automatically created for that customer.\n"
+      },
+      "id": "d62cc441-5acf-4774-9934-e4f854277f00",
+      "name": "Sticky Note2",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1488,
+        352
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "### Send another WhatsApp message from the same number.\n\nConfirm that the message goes into the same Telegram topic, not a new one.\n",
+        "height": 224
+      },
+      "id": "3c52e3b5-a288-4211-beb9-6a643898a773",
+      "name": "Sticky Note3",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        2000,
+        32
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "### In the created Telegram topic, reply as an agent.\n",
+        "height": 80,
+        "width": 304
+      },
+      "id": "e454dfaf-c682-40cc-8282-08978c6f8dee",
+      "name": "Sticky Note4",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -96,
+        944
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "### Customer will receive Telegram message in customer's Whatsapp",
+        "height": 80,
+        "width": 320
+      },
+      "id": "dc492ab2-ee87-4dfd-958b-6a16a51160e0",
+      "name": "Sticky Note5",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        832,
+        944
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "### Create a table in supabase which maps phone number to telegram supergroup and message threadId\n\n",
+        "width": 192
+      },
+      "id": "3d51a5cb-aa27-4fe2-9dc5-092a373bc546",
+      "name": "Sticky Note7",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        2016,
+        432
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "## Change this to your Telegram Supergroup ID.\nThe given-1003071123489 is a sample non working supergroupID",
+        "height": 192,
+        "width": 272
+      },
+      "id": "5b7061eb-c22e-4416-95f0-699408a6f3a0",
+      "name": "Sticky Note8",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        608,
+        416
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "### Add Your Bot Token in all the Telegram request URL ",
+        "height": 96,
+        "width": 192
+      },
+      "id": "ef3a3c82-66be-4beb-ae5e-fd7f48fd8540",
+      "name": "Sticky Note9",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1696,
+        -16
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "content": "### Add Your Bot Token in the Telegram request URL ",
+        "height": 96,
+        "width": 192
+      },
+      "id": "d28b142a-991b-4adb-b750-c8023d089ae7",
+      "name": "Sticky Note10",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        2320,
+        224
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1760,
+        496
+      ],
+      "typeVersion": 1,
+      "id": "c1fc4bd2-4e22-4c23-8c1c-00f5401d7c7a",
+      "name": "Sticky Note11"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1760,
+        496
+      ],
+      "typeVersion": 1,
+      "id": "20b9f25f-b5ae-4f63-9231-f03cf56379f5",
+      "name": "Sticky Note12"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Filter messages that are replies in topics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter messages that are replies in topics": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a row": {
+      "main": [
+        [
+          {
+            "node": "Send message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Get a row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create a row": {
+      "main": [
+        [
+          {
+            "node": "Send a Telegram message to topic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Set Telegram SuperGroupID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Telegram SuperGroupID": {
+      "main": [
+        [
+          {
+            "node": "Get customer by phone",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Customer Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Customer Details": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge1": {
+      "main": [
+        [
+          {
+            "node": "Set Customer Name",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get existing customer details": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get customer by phone": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Customer Name": {
+      "main": [
+        [
+          {
+            "node": "Check existing conversation or not",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get existing customer details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create a Telegram Topic": {
+      "main": [
+        [
+          {
+            "node": "Create a row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check existing conversation or not": {
+      "main": [
+        [
+          {
+            "node": "Send Telegram Message to existing topic",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create a Telegram Topic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "01e2cf57-2c01-4899-80b7-036cc5fc5599",
+  "meta": {
+    "instanceId": "0074ff2ec3edf2aac97ceec971503313a174260648e2d19f237dd1400c9ec810"
+  },
+  "id": "qTtcQW0oNypAjvdy",
+  "tags": []
+}
